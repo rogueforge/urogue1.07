@@ -9,6 +9,8 @@
 #include <string.h>
 #include <ctype.h>
 #include <stdarg.h>
+#include <errno.h>
+#include <fcntl.h>
 #include "rogue.h"
 
 char prbuf[2 * LINELEN];    /* Buffer for sprintfs                      */
@@ -189,6 +191,47 @@ status(int display)
 }
 
 /*
+    readcharw()
+        Read a key from a window.  A saved game being played back gives
+        its own keys instead, and every key read from the player is
+        kept, as a saved game is made of them.  At the end of input end
+        the game instead of running on.
+*/
+
+int
+readcharw(WINDOW *win)
+{
+    int c, cnt = 0;
+    char key;
+
+    if (rg_replay(&key))
+        return((unsigned char) key);
+
+    for (errno = 0; (c = wgetch(win)) == ERR || c > 0377; errno = 0)
+        if (c != ERR || errno == EINTR) /* not a key from the player */
+            continue;
+        else if (cnt++ > 100)   /* input has ended */
+            auto_save();
+        else if (errno == EAGAIN)   /* a terminal left not to wait */
+            fcntl(0, F_SETFL, fcntl(0, F_GETFL, 0) & ~O_NONBLOCK);
+
+    rg_key((char) c);
+
+    return(c);
+}
+
+/*
+    readchar()
+        Read a key from the window the player sees
+*/
+
+int
+readchar(void)
+{
+    return(readcharw(cw));
+}
+
+/*
     wait_for()
         Sit around until the guy types the right key
 */
@@ -199,10 +242,10 @@ w_wait_for(WINDOW *w, int ch)
     char    c;
 
     if (ch == '\n')
-        while ((c = wgetch(w)) != '\n' && c != '\r')
+        while ((c = readcharw(w)) != '\n' && c != '\r')
             continue;
     else
-        while (wgetch(w) != ch)
+        while (readcharw(w) != ch)
             continue;
 }
 
@@ -384,7 +427,7 @@ get_string(char *buffer, WINDOW *win)
 
     /* loop reading in the string, and put it in a temporary buffer */
 
-    for (sp = buf; (c = wgetch(win)) != '\n' &&
+    for (sp = buf; (c = readcharw(win)) != '\n' &&
          c != '\r' &&
          c != '\033' &&
          c != '\007' &&

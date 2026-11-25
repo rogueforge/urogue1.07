@@ -26,6 +26,81 @@
 #define MAXPDEF     10  /* Maximum number of pre-defined chars */
 
 static int def_array[MAXPDEF][MAXPATT];    /* Pre-def'd chars */
+char def_text[NDEFTEXT][2 * LINELEN];       /* and as a saved game holds them */
+
+#define DEFPERLINE  (MAXPDEF / NDEFTEXT)    /* characters to a line of it */
+#define DEFDIGITS   4                       /* hex digits to a number */
+#define DEFMAX      0xffff                  /* the most a number can be */
+
+/*
+    def_put()
+        Put the stored characters in def_text[] as text, four hex
+        digits to a number and two characters to a line, which is how
+        a saved game holds them: it is played back with the characters
+        there were when it started, and not with those that are in the
+        file by then.  Return FALSE if there is a number that does not
+        fit.
+*/
+
+static int
+def_put(void)
+{
+    int i, j;
+
+    for (i = 0; i < MAXPDEF; i++)
+        for (j = 0; j < MAXPATT; j++)
+        {
+            if (def_array[i][j] < 0 || def_array[i][j] > DEFMAX)
+                return(FALSE);
+
+            sprintf(&def_text[i / DEFPERLINE][((i % DEFPERLINE) * MAXPATT
+                + j) * DEFDIGITS], "%0*x", DEFDIGITS, def_array[i][j]);
+        }
+
+    return(TRUE);
+}
+
+/*
+    def_get()
+        Take the stored characters back from def_text[].  Return FALSE
+        if what is there is not what def_put() writes, or a character
+        that is kept is of a class the game does not have.
+*/
+
+static int
+def_get(void)
+{
+    int i, j, k, n;
+    char *sp;
+
+    for (i = 0; i < NDEFTEXT; i++)
+        if (strlen(def_text[i]) != DEFPERLINE * MAXPATT * DEFDIGITS)
+            return(FALSE);
+
+    for (i = 0; i < MAXPDEF; i++)
+    {
+        sp = &def_text[i / DEFPERLINE][(i % DEFPERLINE) * MAXPATT * DEFDIGITS];
+
+        for (j = 0; j < MAXPATT; j++)
+        {
+            for (k = n = 0; k < DEFDIGITS; k++, sp++)
+                if (*sp >= '0' && *sp <= '9')
+                    n = n * 16 + *sp - '0';
+                else if (*sp >= 'a' && *sp <= 'f')
+                    n = n * 16 + *sp - 'a' + 10;
+                else
+                    return(FALSE);
+
+            def_array[i][j] = n;
+        }
+
+        if (def_array[i][I_STR] != 0 && (def_array[i][I_CTYPE] < C_FIGHTER
+            || def_array[i][I_CTYPE] > C_NINJA))
+            return(FALSE);
+    }
+
+    return(TRUE);
+}
 
 static void get_chr_filename(char *filename, int size)
 {
@@ -54,6 +129,21 @@ geta_player(void)
     char pbuf[2 * LINELEN];
     char filename[200];
 
+    /*
+     * A saved game being played back has the characters with it
+     */
+
+    if (rg_playing())
+    {
+        if (def_text[0][0] == '\0')
+            return(FALSE);
+
+        if (!def_get())
+            rg_refuse("Sorry, saved game is damaged.");
+
+        goto gotdefs;
+    }
+
     get_chr_filename(filename, sizeof(filename));
 
     if ((fd = fopen(filename, "r")) == NULL)
@@ -62,6 +152,15 @@ geta_player(void)
     fread(def_array, sizeof(def_array), 1, fd);
     fclose(fd);
 
+    if (!def_put() || !def_get())   /* not one the game wrote */
+    {
+        memset(def_array, 0, sizeof(def_array));
+        memset(def_text, 0, sizeof(def_text));
+        return(FALSE);
+    }
+
+gotdefs:
+
     wclear(hw);
     touchwin(hw);
 
@@ -69,7 +168,7 @@ geta_player(void)
     mvwaddstr(hw, 0, 0, "Do you wish to select a character? ");
     wrefresh(hw);
 
-    if (wgetch(hw) != 'y')
+    if (readcharw(hw) != 'y')
         return FALSE;
 
     do
@@ -157,7 +256,7 @@ puta_player(void)
 
     wrefresh(hw);
 
-    if ((wgetch(hw) & 0177) != 'y')
+    if ((readcharw(hw) & 0177) != 'y')
         return;
 
     do
@@ -192,7 +291,16 @@ puta_player(void)
     def_array[i][I_POWER]    = pstats.s_power;
     def_array[i][I_CTYPE]    = player.t_ctype;
 
-    /* OK. Now let's write this stuff out! */
+    /*
+     * OK. Now let's write this stuff out!  A saved game being played
+     * back wrote it when it was first played.  The key that is waited
+     * for when the file cannot be written is not one of the game's.
+     */
+
+    if (rg_playing())
+        return;
+
+    rg_pause();
 
     get_chr_filename(filename, sizeof(filename));
 
@@ -205,12 +313,14 @@ puta_player(void)
         mvwaddstr(hw, LINES - 1, 0, spacemsg);
         wrefresh(hw);
         wait_for(' ');
+        rg_unpause("");
 
         return;
     }
 
     fwrite(def_array, sizeof(def_array), 1, fd);
     fclose(fd);
+    rg_unpause("");
     return;
 }
 
@@ -237,7 +347,7 @@ do_getplayer(void)
 
             mvwaddstr(hw, 0, 0, "What character class do you desire? ");
             wrefresh(hw);
-            char_type = wgetch(hw) - 'a';
+            char_type = readcharw(hw) - 'a';
 
             if (char_type < C_FIGHTER || char_type >= C_MONSTER)
             {

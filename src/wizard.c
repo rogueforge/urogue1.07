@@ -86,7 +86,7 @@ teleport(void)
         touchwin(cw);
         wrefresh(cw);
 
-        which = (short) (wgetch(cw) & 0177);
+        which = (short) (readcharw(cw) & 0177);
 
         while (which != (short) ESCAPE && which != (short) LINEFEED
             && which != (short) CARRIAGE_RETURN)
@@ -117,7 +117,7 @@ teleport(void)
             wmove(cw, c.y, c.x);
             touchwin(cw);
             wrefresh(cw);
-            which = (short) (wgetch(cw) & 0177);
+            which = (short) (readcharw(cw) & 0177);
         }
 
         which = winat(c.y, c.x);
@@ -212,7 +212,7 @@ passwd(void)
     mpos = 0;
     sp = buf;
 
-    while ((c = (wgetch(cw) & 0177)) != '\n' && c != '\r' && c != '\033')
+    while ((c = (readcharw(cw) & 0177)) != '\n' && c != '\r' && c != '\033')
     {
         if (c == '\0')
             sp = buf;

@@ -12,6 +12,14 @@
 #include <stdarg.h>
 
 #include <curses.h>
+
+/*
+ * While a saved game is played back, nothing is drawn: see rg.c
+ */
+#undef refresh
+#define refresh()       rg_wrefresh(stdscr)
+#define wrefresh(win)   rg_wrefresh(win)
+
 #define SHOTPENALTY 2       /* In line of sight of missile */
 #define DOORPENALTY 1       /* Moving out of current room */
 
@@ -1201,7 +1209,8 @@ extern void msg(const char *fmt, ...);
 extern void addmsg(const char *fmt, ...);
 extern void endmsg(void);
 extern void doadd(const char *fmt, va_list ap);
-extern char readchar(void);
+extern int  readchar(void);
+extern int  readcharw(WINDOW *win);
 extern void status(int display);
 extern void wait_for(int ch);
 extern void show_win(WINDOW *scr, char *message);
@@ -1633,8 +1642,34 @@ extern int  rnd_room(void);
 /* save.c */
 
 extern int restore(char *file);
-extern int save_game(void);
-extern void save_file(FILE *savefd);
+extern int save_it(void);
+extern int save_file(FILE *savefd);
+extern void auto_save(void);
+extern int encwrite(char *start, long size, int outfd);
+extern int encread(char *start, long size, int infd);
+
+/* rg.c: saved games, and records of games that have ended */
+
+#define NDEFTEXT    5   /* lines of the stored characters in a saved game */
+extern char def_text[NDEFTEXT][2 * LINELEN];
+
+extern int  rg_replay(char *cp);
+extern int  rg_key(int c);
+extern int  rg_safe(void);
+extern int  rg_refuse(char *why);
+extern int  rg_playing(void);
+extern int  rg_pause(void);
+extern int  rg_unpause(char *keys);
+extern int  rg_passwd(void);
+extern int  save_game(void);
+extern int  rg_save(int f);
+extern int  rg_load(int inf, long size);
+extern int  rg_checking(void);
+extern int  rg_play();
+extern int  rg_result(long amount, int flags, int monst);
+extern int  rg_space(void);
+extern int  rg_wrefresh(WINDOW *win);
+extern void rg_options(void);
 
 /* scrolls.c */
 

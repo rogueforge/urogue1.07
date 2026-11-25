@@ -12,7 +12,11 @@
 #include <stdlib.h>
 #include <ctype.h>
 #include <time.h>
+#include <errno.h>
+#include <unistd.h>
 #include "rogue.h"
+
+static void wait_return(void);
 
 static struct sc_ent
 {
@@ -57,7 +61,6 @@ death(int monst)
     struct tm   *lt;
     time_t  date;
     char    buf[80];
-	int c;
 
     if (is_wearing(R_RESURRECT) || rnd(wizard ? 3 : 67) == 0)
     {
@@ -140,7 +143,7 @@ death(int monst)
             waddstr(cw, morestr);
             touchwin(cw);
             wrefresh(cw);
-            wait_for(' ');
+            rg_space();
         }
         else
             return;
@@ -164,15 +167,35 @@ death(int monst)
     move(LINES - 1, 0);
 
     mvaddstr(LINES - 1, 0, retstr);
-
-    while ((c = wgetch(stdscr)) != '\n' && c != '\r')
-        continue;
+    refresh();
+    wait_return();
     idenpack();
     wrefresh(cw);
     refresh();
 
     score((long) pstats.s_exp, pstats.s_lvl, KILLED, monst);
     byebye();
+}
+
+/*
+    wait_return()
+        Wait for return once the game is over.  It is not one of the
+        game's keys, so a game played back does not wait, and the end
+        of input ends the wait as return does, so that the score is
+        still kept.
+*/
+
+static void
+wait_return(void)
+{
+    char c;
+
+    if (rg_playing())
+        return;
+
+    do
+        errno = 0;
+    while (read(0, &c, 1) == 1 ? c != '\n' && c != '\r' : errno == EINTR);
 }
 
 /*
@@ -197,6 +220,9 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
     };
 
     char    *packend;
+    int     recorded;
+
+    recorded = rg_result(amount, flags, monst);
 
     if (flags != WINNER && flags != TOTAL && flags != SCOREIT)
     {
@@ -239,7 +265,7 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
         mvaddstr(LINES - 1, 0, retstr);
         refresh();
         fflush(stdout);
-        wait_for('\n');
+        wait_return();
     }
 
     fseek(fd_score, 0L, SEEK_SET);
@@ -295,6 +321,9 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
         refresh();
         endwin();
     }
+
+    if (!recorded)
+        printf("\nSorry, no record of this game could be written.\n");
 
     /* Print the list */
 
@@ -426,7 +455,7 @@ total_winner(void)
     addstr("of the Land Between the Mountains.\n");
     mvaddstr(LINES - 1, 0, spacemsg);
     refresh();
-    wait_for(' ');
+    rg_space();
     clear();
     idenpack();
     oldpurse = purse;
@@ -449,7 +478,7 @@ total_winner(void)
     {
         mvaddstr(LINES - 1, 0, morestr);
         refresh();
-        wait_for(' ');
+        rg_space();
         clear();
         mvprintw(0, 0, "Contents of the Magic Purse of Yendor:\n");
 
@@ -581,7 +610,7 @@ showpack(char *howso)
             cnt = 1;
             mvaddstr(LINES - 1, 0, morestr);
             refresh();
-            wait_for(' ');
+            rg_space();
             clear();
         }
     }
@@ -590,7 +619,7 @@ showpack(char *howso)
     {
         mvaddstr(LINES - 1, 0, morestr);
         refresh();
-        wait_for(' ');
+        rg_space();
         clear();
         cnt = 1;
         ch = 0;
@@ -611,7 +640,7 @@ showpack(char *howso)
                 cnt = 1;
                 mvaddstr(LINES - 1, 0, morestr);
                 refresh();
-                wait_for(' ');
+                rg_space();
                 clear();
             }
         }
@@ -626,6 +655,9 @@ showpack(char *howso)
 void
 byebye(void)
 {
+    if (rg_playing())   /* a file being played back is cut short */
+        rg_refuse("Sorry, saved game was not played back.");
+
     endwin();
     printf("\n");
     exit(0);

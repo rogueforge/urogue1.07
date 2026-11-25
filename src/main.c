@@ -91,35 +91,6 @@ main(int argc, char *argv[])
         strcpy(whoami,nm);
     else
         strcpy(whoami,"anonymous");
-		
-	lowtime = time(&now);
-	
-	seed = getenv("SEED");
-
-	if (seed != NULL && atoi(seed) > 0)
-	    dnum = atoi(seed);
-	else
-	    dnum = lowtime;
-	
-	ur_srandom(dnum);
-
-    if (env == NULL || fruit[0] == '\0')
-    {
-        static const char *funfruit[] =
-        {
-            "candleberry", "caprifig", "dewberry", "elderberry",
-            "gooseberry", "guanabana", "hagberry", "ilama", "imbu",
-            "jaboticaba", "jujube", "litchi", "mombin", "pitanga",
-            "prickly pear", "rambutan", "sapodilla", "soursop",
-            "sweetsop", "whortleberry"
-        };
-
-        strcpy(fruit, funfruit[rnd(sizeof(funfruit) / sizeof(funfruit[0]))]);
-    }
-
-    /* put a copy of fruit in the right place */
-
-    fd_data[1].mi_name = strdup(fruit); 
 
     /* print scores */
 
@@ -137,6 +108,53 @@ main(int argc, char *argv[])
         printf("UltraRogue Version %s.\n", release);
         exit(0);
     }
+
+    /*
+     * A saved game is restored before the dice are rolled, as it says
+     * which dungeon it was and what the options and the names were,
+     * and before curses starts, as it says the size of the screen
+     */
+
+    if (argc == 2 && argv[1][0] != '\0' && !restore(argv[1]))
+        exit(1);
+		
+	lowtime = time(&now);
+	
+	seed = getenv("SEED");
+
+    if (rg_playing())
+        ;   /* the dungeon number is the saved game's */
+	else if (seed != NULL && atoi(seed) > 0)
+	    dnum = atoi(seed);
+	else
+	    dnum = lowtime;
+	
+	ur_srandom(dnum);
+
+    /*
+     * The fruit is picked by the dice whether or not it is used, so that
+     * a saved game played back, which has its own, rolls the same
+     */
+
+    {
+        static const char *funfruit[] =
+        {
+            "candleberry", "caprifig", "dewberry", "elderberry",
+            "gooseberry", "guanabana", "hagberry", "ilama", "imbu",
+            "jaboticaba", "jujube", "litchi", "mombin", "pitanga",
+            "prickly pear", "rambutan", "sapodilla", "soursop",
+            "sweetsop", "whortleberry"
+        };
+
+        x = rnd(sizeof(funfruit) / sizeof(funfruit[0]));
+
+        if (!rg_playing() && (env == NULL || fruit[0] == '\0'))
+            strcpy(fruit, funfruit[x]);
+    }
+
+    /* put a copy of fruit in the right place */
+
+    fd_data[1].mi_name = strdup(fruit); 
 
     if (wizard || seed != NULL)
         printf("Hello %s, welcome to dungeon #%d", whoami, dnum);
@@ -199,9 +217,7 @@ main(int argc, char *argv[])
     mw = newwin(LINES, COLS, 0, 0);
     hw = newwin(LINES, COLS, 0, 0);
 
-    if (argc == 2 && argv[1][0] != '\0' && !restore(argv[1]))
-        /* Note: restore returns on error only */
-        exit(1);
+    rg_options();       /* the options a saved game keeps as names */
 
     waswizard = wizard; /* set wizard flags */
 
@@ -254,6 +270,9 @@ main(int argc, char *argv[])
 void
 fatal(char *s)
 {
+    if (rg_playing())   /* a file being played back is cut short */
+        rg_refuse("Sorry, saved game was not played back.");
+
     clear();
     move(LINES - 2, 0);
     printw("%s", s);

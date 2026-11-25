@@ -18,13 +18,22 @@
 #include <sys/stat.h>
 #include "rogue.h"
 
-static int  encwrite(char *start, long size, int outfd);
-static int  encread(char *start, long size, int infd);
 static int  putword(long word, int file);
 static long getword(int fd);
 
+struct wb               /* a word, as putword() writes it */
+{
+    int w1, w2, w3, w4;
+};
+
+/*
+    save_it()
+        Ask where to save the game, and write it there.  save_game() in
+        rg.c is the save command, and calls this.
+*/
+
 int
-save_game(void)
+save_it(void)
 {
     FILE *savefd;
     int c;
@@ -74,99 +83,130 @@ save_game(void)
 
     /* write out [compressed?] file */
 
-    save_file(savefd);
+    if (!save_file(savefd))
+    {
+        msg("Cannot create save file.");
+        unlink(file_name);
+        return(FALSE);
+    }
+
     return(TRUE);
 }
 
 /*
     save_file()
-        Write out the game: everything from version[] up to the break,
-        encrypted
+        Write out the game, with rg_save(), and say whether it was all
+        written
 */
 
-void
+int
 save_file(FILE *savefd)
 {
-    int fd = fileno(savefd);
+    int ok;
 
     wmove(cw, LINES - 1, 0);
     wrefresh(cw);
     fflush(savefd);
+#ifdef notdef
     encwrite(version, (char *) sbrk(0) - version, fd);
     fclose(savefd);
+#else
+    ok = rg_save(fileno(savefd));
+    return(fclose(savefd) == 0 && ok);
+#endif
+}
+
+/*
+    auto_save()
+        Input has ended: end the game.  Only S saves it.
+*/
+
+void
+auto_save(void)
+{
+    if (rg_playing())   /* a file being played back is cut short */
+        rg_refuse("Sorry, saved game was not played back.");
+
+    endwin();
+    exit(1);
 }
 
 int
 restore(char *file)
 {
     int     infd;
-    char    *sp;
     char    buf[2 * LINELEN];
-    struct stat sbuf;
+    struct stat sbuf, lsbuf;
 
     if (strcmp(file, "-r") == 0)
         file = file_name;
 
-    if ((infd = open(file, O_RDONLY)) < 0)
+    if ((infd = open(file, O_RDONLY | O_NONBLOCK)) < 0 ||
+        fstat(infd, &sbuf) < 0)
     {
         perror(file);
         return(FALSE);
     }
 
     fflush(stdout);
-    encread(buf, (long) strlen(version) + 1, infd);
 
-    if (strcmp(buf, version) != 0)
+    /*
+     * encwrite() puts two words before what it is given and one after,
+     * and the second says how long it is.  encread() checks the one
+     * after only when that is the length asked for, so a file that
+     * says it is longer than it is would be read without it.
+     */
+
+    if (sbuf.st_size < 3 * (long) sizeof(struct wb) ||
+        lseek(infd, (off_t) sizeof(struct wb), SEEK_SET) < 0 ||
+        getword(infd) != (long) sbuf.st_size - 3 * (long) sizeof(struct wb))
     {
-        printf("Save Game Version: %s\nReal Game Version: %s\n", buf, version);
+        printf("Sorry, saved game is damaged.\n");
+        return(FALSE);
+    }
+
+    lseek(infd, 0L, SEEK_SET);
+
+    if (encread(buf, (long) strlen(version) + 1, infd) !=
+        (int) strlen(version) + 1 || strcmp(buf, version) != 0)
+    {
         printf("Sorry, saved game is out of date.\n");
         return(FALSE);
     }
 
-    fstat(infd, &sbuf);
-    fflush(stdout);
+    lseek(infd, 0L, SEEK_SET);
+
+    /*
+     * encwrite() puts two words before what it is given and one after
+     */
+
+    if (!rg_load(infd, (long) sbuf.st_size - 3 * (long) sizeof(struct wb)))
+        return(FALSE);
+
+#ifdef notdef
     brk(version + sbuf.st_size);
     lseek(infd, 0L, SEEK_SET);
     encread(version, (long) sbuf.st_size, infd);
+#endif
 
     /*
-     * we do not close the file so that we will have a hold of the inode
-     * for as long as possible
+     * defeat multiple restarting from the same place
      */
 
-    mpos = 0;
-    mvwprintw(cw, 0, 0, "%s: %s", file, ctime(&sbuf.st_mtime));
-
-    if (remove(file) < 0)
+    if (!wizard && !rg_checking())
     {
-        printf("Cannot unlink file\n");
-        return(FALSE);
+        if (sbuf.st_nlink != 1 || (lstat(file, &lsbuf) >= 0 &&
+            S_ISLNK(lsbuf.st_mode)))
+        {
+            printf("Cannot restore from a linked file\n");
+            return(FALSE);
+        }
     }
 
-    if ((sp = getenv("OPTIONS")) != NULL)
-        parse_opts(sp);
+    if (file != file_name && strlen(file) < 2 * LINELEN)
+        strcpy(file_name, file);
 
-    strcpy(file_name, file);
-
-    clearok(cw, TRUE);
-    touchwin(cw);
-    noecho();
-    nonl();
-
-    while(playing)
-    {
-        do_daemons(BEFORE);
-        do_fuses(BEFORE);
-
-        command();  /* Command execution */
-
-        if (after)
-            do_after_effects();
-    }
-
-    fatal("");
-
-    return(FALSE);
+    return(rg_play(file, infd, sbuf.st_mtime));
 }
 
 /*****************************************************************
@@ -214,16 +254,11 @@ restore(char *file)
 #define INITCK      1232531L
 #define CKMOD       6506347L
 
-struct wb
-{
-    int w1, w2, w3, w4;
-};
-
 /*****************************************************************
  * Encwrite: write a buffer to a file using data encryption
  *****************************************************************/
 
-static int
+int
 encwrite(char *start, long size, int outfd)
 {
     unsigned char *buf_p, *end_p;
@@ -266,7 +301,7 @@ encwrite(char *start, long size, int outfd)
  * Encread: read a block of encrypted text from a file descriptor
  *****************************************************************/
 
-static int
+int
 encread(char *start, long size, int infd)
 {
     int length, ch;
