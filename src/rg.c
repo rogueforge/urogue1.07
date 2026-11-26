@@ -83,13 +83,15 @@ static char Invtext[MAXSTR];
 extern char whoami[], fruit[];
 
 /*
- * The wizard.  Nothing in this version lets a player be one, as
- * canwizard is never set, and passwd() takes any line as the password.
+ * The wizard.  passwd() takes the password that crypt() makes PASSWD
+ * of, and ^W asks for it only when canwizard is set, which nothing in
+ * this version does.
  */
 #define GMASTER
 #define GWIZARD		wizard
 #define GSETWIZARD(w)	(wizard = (w))
-#define GPASSOK(pw)	(canwizard && *(pw) != '\0')
+#define GPASSOK(pw)	(canwizard && ((pw) = crypt(pw, PASSWD)) != NULL \
+			    && strcmp(PASSWD, pw) == 0)
 
 /* How it ends */
 #define GLEVEL		level
