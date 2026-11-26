@@ -1059,6 +1059,6 @@ badcheck(char *name, struct magic_item *magic, int bound)
     printf("[Hit RETURN to continue]");
     fflush(stdout);
 
-    while ((wgetch(cw) & 0177) != '\n')
+    while ((readcharw(cw) & 0177) != '\n')
         continue;
 }

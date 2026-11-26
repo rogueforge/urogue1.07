@@ -366,7 +366,7 @@ inventory(struct linked_list *container, int type)
     {
         msg("What kind of item <%s> to inventory (* for all)?",  type_list);
 
-        type = wgetch(cw);
+        type = readcharw(cw);
 
         if (type == ESCAPE)
         {
@@ -467,7 +467,7 @@ get_object(struct linked_list *container, char *purpose, int type, int (*bff_p)(
         {
             msg("What kind of item <%s> do you want to %s (* for list)?", type_list, purpose);
 
-            response = wgetch(cw);
+            response = readcharw(cw);
             ESCAPE_EXIT(response);
             msg("");
 
@@ -501,7 +501,7 @@ get_object(struct linked_list *container, char *purpose, int type, int (*bff_p)(
         while(obj_p == NULL)
         {
             msg("What item do you want to %s (* for list)?", purpose);
-            response = wgetch(cw);
+            response = readcharw(cw);
             msg("");
             ESCAPE_EXIT(response);
 

@@ -392,7 +392,7 @@ incant(struct thing *caster, coord dir)
             msg("Are you sure you want to try for that hard a %s? [n]",
                 spell_type);
 
-            answer = wgetch(cw);
+            answer = readcharw(cw);
 
             if (tolower(answer) != 'y')
             {

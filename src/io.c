@@ -189,6 +189,24 @@ status(int display)
 }
 
 /*
+    readcharw()
+        Read a key from a window.  At the end of input save the game
+        and stop instead of running on.
+*/
+
+int
+readcharw(WINDOW *win)
+{
+    int c, cnt = 0;
+
+    while ((c = wgetch(win)) == ERR)
+        if (cnt++ > 100)    /* input has ended */
+            auto_save();
+
+    return(c);
+}
+
+/*
     wait_for()
         Sit around until the guy types the right key
 */
@@ -199,10 +217,10 @@ w_wait_for(WINDOW *w, int ch)
     char    c;
 
     if (ch == '\n')
-        while ((c = wgetch(w)) != '\n' && c != '\r')
+        while ((c = readcharw(w)) != '\n' && c != '\r')
             continue;
     else
-        while (wgetch(w) != ch)
+        while (readcharw(w) != ch)
             continue;
 }
 
@@ -384,7 +402,7 @@ get_string(char *buffer, WINDOW *win)
 
     /* loop reading in the string, and put it in a temporary buffer */
 
-    for (sp = buf; (c = wgetch(win)) != '\n' &&
+    for (sp = buf; (c = readcharw(win)) != '\n' &&
          c != '\r' &&
          c != '\033' &&
          c != '\007' &&

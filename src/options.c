@@ -177,7 +177,7 @@ get_bool(opt_arg *opt, WINDOW *win)
         wmove(win, oy, ox);
         wrefresh(win);
 
-        switch (wgetch(win))
+        switch (readcharw(win))
         {
             case 't':
             case 'T':
@@ -248,7 +248,7 @@ get_abil(opt_arg *opt, WINDOW *win)
         wmove(win, oy, ox);
         wrefresh(win);
 
-        switch(wgetch(win))
+        switch(readcharw(win))
         {
             case '\n':
             case '\r':
@@ -454,7 +454,7 @@ get_inv(opt_arg *opt, WINDOW *win)
         wmove(win, oy, ox);
         wrefresh(win);
 
-        switch(wgetch(win))
+        switch(readcharw(win))
         {
             case '\n':
             case '\r':

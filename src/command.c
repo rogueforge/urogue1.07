@@ -112,7 +112,7 @@ command(void)
                 ch = repcommand;
             else
             {
-                ch = wgetch(cw);
+                ch = readcharw(cw);
 
                 if (mpos != 0 && !running)
                     msg("");    /* Erase message if its there */
@@ -143,7 +143,7 @@ command(void)
                 {
                     if (count < 1000)
                         count = count * 10 + (ch - '0');
-                    ch = wgetch(cw);
+                    ch = readcharw(cw);
                 }
                 repcommand = ch;
 
@@ -440,7 +440,7 @@ command(void)
 
                     msg("Wizard command: ");
                     mpos = 0;
-                    ch = wgetch(cw);
+                    ch = readcharw(cw);
 
                     switch (ch)
                     {
@@ -911,7 +911,7 @@ quit(void)
 
     wrefresh(cw);
 
-    if (wgetch(cw) == 'y')
+    if (readcharw(cw) == 'y')
     {
         clear();
         wclear(cw);
@@ -1012,7 +1012,7 @@ help(void)
     int cnt;
 
     msg("Character you want help for (* for all): ");
-    helpch = wgetch(cw);
+    helpch = readcharw(cw);
     mpos = 0;
 
     /*
@@ -1113,7 +1113,7 @@ identify(void)
     msg("What do you want identified? ");
     mpos = 0;
 
-    if ((ch = wgetch(cw)) == ESCAPE)
+    if ((ch = readcharw(cw)) == ESCAPE)
     {
         msg("");
         return;

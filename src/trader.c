@@ -62,7 +62,7 @@ do_post(void)
         mvwaddstr(hw, 6, 0, "Do you wish to buy, sell, inventory, or leave?");
         wrefresh(hw);
 
-        switch(wgetch(hw))
+        switch(readcharw(hw))
         {
             case 'b':
                 mvwaddstr(hw, 7, 0,
@@ -146,7 +146,7 @@ buy_more:
             wclrtoeol(hw);
             touchwin(hw);
             wrefresh(hw);
-            itemtype = wgetch(hw);
+            itemtype = readcharw(hw);
         }
 
         switch(itemtype)
@@ -384,7 +384,7 @@ buy_more:
             wrefresh(hw);
 
 	    blessed = cursed = FALSE;
-            switch (wgetch(hw))
+            switch (readcharw(hw))
             {
                 case ESCAPE:
                     discard(item);
@@ -497,7 +497,7 @@ buy_more:
     touchwin(hw);
     wrefresh(hw);
 
-    switch (wgetch(hw))
+    switch (readcharw(hw))
     {
         case ESCAPE:
         case 'n':
@@ -573,7 +573,7 @@ sell_it(void)
     touchwin(hw);
     wrefresh(hw);
 
-    switch( wgetch(hw) )
+    switch( readcharw(hw) )
     {
         case 'y':
             break;

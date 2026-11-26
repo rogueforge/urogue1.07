@@ -33,7 +33,7 @@ prayer(void)
     if (times_prayed > pstats.s_lvl)
     {
         msg("Are you sure you want to bother the gods?");
-        ch = wgetch(cw);
+        ch = readcharw(cw);
 
         if (tolower((int)ch) != 'y')
         {

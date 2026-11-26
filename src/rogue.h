@@ -1218,7 +1218,7 @@ extern void msg(const char *fmt, ...);
 extern void addmsg(const char *fmt, ...);
 extern void endmsg(void);
 extern void doadd(const char *fmt, va_list ap);
-extern char readchar(void);
+extern int  readcharw(WINDOW *win);
 extern void status(int display);
 extern void wait_for(int ch);
 extern void show_win(WINDOW *scr, char *message);
@@ -1652,6 +1652,7 @@ extern int  rnd_room(void);
 extern int restore(char *file);
 extern int save_game(void);
 extern void save_file(FILE *savefd);
+extern void auto_save(void);
 
 /* scrolls.c */
 

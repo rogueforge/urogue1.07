@@ -650,7 +650,7 @@ get_dir(void)
     {
         gotit = TRUE;
 
-        switch (wgetch(cw))
+        switch (readcharw(cw))
         {
             case 'h':
             case 'H':

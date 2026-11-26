@@ -165,7 +165,7 @@ death(int monst)
 
     mvaddstr(LINES - 1, 0, retstr);
 
-    while ((c = wgetch(stdscr)) != '\n' && c != '\r')
+    while ((c = readcharw(stdscr)) != '\n' && c != '\r')
         continue;
     idenpack();
     wrefresh(cw);
