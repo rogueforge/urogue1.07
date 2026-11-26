@@ -149,6 +149,8 @@ death(int monst)
             return;
     }
 
+    signal(SIGHUP, SIG_IGN);    /* the score is still to be kept */
+
     time(&date);
     lt = localtime(&date);
     clear();
@@ -223,6 +225,7 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
     int     recorded;
 
     recorded = rg_result(amount, flags, monst);
+    signal(SIGHUP, SIG_IGN);    /* the score is still to be kept */
 
     if (flags != WINNER && flags != TOTAL && flags != SCOREIT)
     {
