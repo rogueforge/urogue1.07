@@ -44,7 +44,7 @@ main(int argc, char *argv[])
     char    *seed;
     time_t lowtime;
     time_t    now;
-    int rflag;
+    int rflag = FALSE;
     char *nm;
 	float scale;
 
