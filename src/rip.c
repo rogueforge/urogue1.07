@@ -20,6 +20,7 @@
 
 static void wait_return(void);
 static void end_on_term(void);
+static void end_msg(char *s);
 static void put_score(long amount, int lvl, int flags, int monst);
 
 int term_seen = FALSE;          /* SIGTERM came as the game ended */
@@ -74,9 +75,9 @@ death(int monst)
         int die = TRUE;
 
         if (resurrect-- == 0)
-            msg("You've run out of lives.");
+            end_msg("You've run out of lives.");
         else if (!save_resurrect(ring_value(R_RESURRECT)))
-            msg("Your attempt to return from the grave fails.");
+            end_msg("Your attempt to return from the grave fails.");
         else
         {
             struct linked_list  *item;
@@ -293,11 +294,38 @@ end_on_term(void)
         return;
 
     done = TRUE;
+    signal(SIGHUP, SIG_IGN);    /* a hangup cannot end it either */
     end_term(0);
     memset(&sa, 0, sizeof(sa));
     sa.sa_handler = end_term;   /* without SA_RESTART: reads end */
     sigemptyset(&sa.sa_mask);
     sigaction(SIGTERM, &sa, NULL);
+}
+
+/*
+    end_msg()
+        Say that the hero is not coming back.  The game is ending, so it
+        is past the reach of SIGHUP and SIGTERM from here, and a message
+        still on the top line is waited on with rg_space(), which the
+        end of the input ends as a space does, not by msg() through
+        readchar().
+*/
+
+static void
+end_msg(char *s)
+{
+    end_on_term();
+
+    if (mpos != 0)
+    {
+        wmove(cw, 0, mpos);
+        waddstr(cw, morestr);
+        wrefresh(cw);
+        rg_space();
+        mpos = 0;
+    }
+
+    msg("%s", s);
 }
 
 /*
