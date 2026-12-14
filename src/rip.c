@@ -20,6 +20,7 @@
 
 static void wait_return(void);
 static void end_on_term(void);
+static void put_score(long amount, int lvl, int flags, int monst);
 
 int term_seen = FALSE;          /* SIGTERM came as the game ended */
 
@@ -187,6 +188,7 @@ death(int monst)
 
     mvaddstr(LINES - 1, 0, retstr);
     refresh();
+    put_score((long) pstats.s_exp, pstats.s_lvl, KILLED, monst);
     wait_return();
     idenpack();
     wrefresh(cw);
@@ -299,56 +301,41 @@ end_on_term(void)
 }
 
 /*
-    score()
-        figure score and post it.
+    put_score()
+        Read the table of scores, put this game's score in, and write it
+        back, and write the record of the game, once.  It is done before
+        the game waits for the player under the tombstone, the quit or
+        the pack, so that nothing that ends the process at one of those
+        waits can keep the score from being kept.
 */
 
-void
-score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
+static int  Put_done = FALSE;       /* put_score() has been called */
+static int  Recorded;               /* a record was written, or none asked for */
+static int  No_file = FALSE;        /* there is no score file open */
+static int  Unread = FALSE;         /* the table was not read, nor written */
+static char *Why = "could not be read";
+
+static void
+put_score(long amount, int lvl, int flags, int monst)
 {
     struct sc_ent   *scp=NULL, *sc2=NULL;
-    int i, unread, locked = TRUE;
-    char *why = "could not be read";
-    char    *killer;
+    int i, locked = TRUE;
     char buf[1024];
     struct rlimit lim;
     sigset_t set, oset;
 
-    static const char *reason[] =
-    {
-        "killed",
-        "quit",
-        "a winner",
-        "a total winner"
-    };
+    if (Put_done)
+        return;
 
-    char    *packend;
-    int     recorded;
-
-    if (flags != SCOREIT)
-        end_on_term();
-
-    recorded = rg_result(amount, flags, monst);
+    Put_done = TRUE;
+    Recorded = rg_result(amount, flags, monst);
     signal(SIGHUP, SIG_IGN);    /* the score is still to be kept */
-
-    if (flags != WINNER && flags != TOTAL && flags != SCOREIT)
-    {
-        if (flags == CHICKEN)
-            packend = "when you quit";
-        else
-            packend = "at your untimely demise";
-
-        noecho();
-        nl();
-        refresh();
-        showpack(packend);
-    }
 
     /* Open file and read list */
 
     if (fd_score == NULL)
     {
-        printf("No score file opened\n");
+        No_file = TRUE;
         return;
     }
 
@@ -367,24 +354,17 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
         scp->sc_artifacts = 0;
     }
 
-    if (flags != SCOREIT)
-    {
-        mvaddstr(LINES - 1, 0, retstr);
-        refresh();
-        fflush(stdout);
-        wait_return();
-    }
     if (!waswizard && flags != SCOREIT)
         locked = hold_sc(fileno(fd_score)); /* closing the file lets it go */
 
     fseek(fd_score, 0L, SEEK_SET);
     i = fread(top_ten, 1, sizeof(top_ten), fd_score);
-    unread = ferror(fd_score);  /* a table not read is not written */
+    Unread = ferror(fd_score);  /* a table not read is not written */
 
-    if (!locked && !unread)     /* nor is one another game holds */
+    if (!locked && !Unread)     /* nor is one another game holds */
     {
-        unread = TRUE;
-        why = "was kept locked";
+        Unread = TRUE;
+        Why = "was kept locked";
     }
 
     /*
@@ -411,7 +391,7 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
 
     /* Insert player in list if need be */
 
-    if (!waswizard && !unread)
+    if (!waswizard && !Unread)
     {
         for (scp = top_ten; scp < &top_ten[10]; scp++)
         {
@@ -477,6 +457,63 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
     fd_score = NULL;
     sigprocmask(SIG_SETMASK, &oset, NULL);
 
+}
+
+/*
+    score()
+        figure score and post it.
+*/
+
+void
+score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
+{
+    struct sc_ent   *scp=NULL;
+    int i;
+    char    *killer;
+    char buf[1024];
+
+    static const char *reason[] =
+    {
+        "killed",
+        "quit",
+        "a winner",
+        "a total winner"
+    };
+
+    char    *packend;
+
+    if (flags != SCOREIT)
+        end_on_term();
+
+    put_score(amount, lvl, flags, monst);   /* before any wait */
+
+    if (flags != WINNER && flags != TOTAL && flags != SCOREIT)
+    {
+        if (flags == CHICKEN)
+            packend = "when you quit";
+        else
+            packend = "at your untimely demise";
+
+        noecho();
+        nl();
+        refresh();
+        showpack(packend);
+    }
+
+    if (No_file)
+    {
+        printf("No score file opened\n");
+        return;
+    }
+
+    if (flags != SCOREIT)
+    {
+        mvaddstr(LINES - 1, 0, retstr);
+        refresh();
+        fflush(stdout);
+        wait_return();
+    }
+
     if (flags != SCOREIT)
     {
         clear();
@@ -484,13 +521,13 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
         endwin();
     }
 
-    if (!recorded)
+    if (!Recorded)
         printf("\nSorry, no record of this game could be written.\n");
 
     /* Print the list */
 
-    if (unread)
-        printf("\nThe score file %s, and %s.\n", why,
+    if (Unread)
+        printf("\nThe score file %s, and %s.\n", Why,
             waswizard ? "is left as it is" : "this score is not in it");
 
     printf("\nTop Ten Adventurers:\n%4s %15s %10s %s\n",
