@@ -528,11 +528,8 @@ score(long amount, int lvl, int flags, int monst) /*ARGSUSED*/
         showpack(packend);
     }
 
-    if (No_file)
-    {
-        printf("No score file opened\n");
+    if (No_file)        /* there is no table to show */
         return;
-    }
 
     if (flags != SCOREIT)
     {
