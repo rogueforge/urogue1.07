@@ -294,7 +294,9 @@ end_on_term(void)
         return;
 
     done = TRUE;
-    signal(SIGHUP, SIG_IGN);    /* a hangup cannot end it either */
+    signal(SIGHUP, SIG_IGN);    /* a hangup cannot end it either, */
+    signal(SIGINT, SIG_IGN);    /* nor an interrupt, which would ask */
+    signal(SIGQUIT, SIG_IGN);   /* whether to quit a game that is over */
     end_term(0);
     memset(&sa, 0, sizeof(sa));
     sa.sa_handler = end_term;   /* without SA_RESTART: reads end */
