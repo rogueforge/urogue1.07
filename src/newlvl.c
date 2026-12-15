@@ -578,7 +578,8 @@ do_throne(void)
     draw_room(rp);      /* draw the only room */
 
     save_level = level;
-    level = max(2 * level, level + roll(4, 6));
+    level += roll(4, 6);
+    level = max(2 * save_level, level);
 
     if (throne_monster == 0)    /* Who has he offended? */
         do
